@@ -45,6 +45,12 @@ struct CLI {
             } catch {
                 fail(error)
             }
+        case "suspend":
+            do {
+                try handleSuspend(arguments: Array(arguments.dropFirst()))
+            } catch {
+                fail(error)
+            }
         case "status":
             do {
                 try handleStatus(arguments: Array(arguments.dropFirst()))
@@ -247,6 +253,14 @@ struct CLI {
         }
         let bundleURL = try resolveBundleURL(argument: bundleArg, mustExist: true)
         try controller.stopVM(bundleURL: bundleURL)
+    }
+
+    private func handleSuspend(arguments: [String]) throws {
+        guard let bundleArg = arguments.first else {
+            throw VMError.message("Usage: vmctl suspend <bundle-path>")
+        }
+        let bundleURL = try resolveBundleURL(argument: bundleArg, mustExist: true)
+        try controller.suspendVM(bundleURL: bundleURL)
     }
 
     private func handleStatus(arguments: [String]) throws {
@@ -457,6 +471,7 @@ Commands:
   install <bundle-path>
   start <bundle-path> [--headless] [--shared-folder PATH] [--writable|--read-only]
   stop <bundle-path>
+  suspend <bundle-path>
   status <bundle-path>
   resume <bundle-path> [--headless] [--shared-folder PATH] [--writable|--read-only]
   discard-suspend <bundle-path>
@@ -482,6 +497,7 @@ Examples:
   vmctl start ~/VMs/sandbox.GhostVM --headless         # headless (SSH after setup)
   vmctl start ~/VMs/sandbox.GhostVM --shared-folder ~/Projects --writable
   vmctl stop ~/VMs/sandbox.GhostVM
+  vmctl suspend ~/VMs/sandbox.GhostVM                 # Save state and suspend
   vmctl status ~/VMs/sandbox.GhostVM
   vmctl resume ~/VMs/sandbox.GhostVM                   # Resume from suspended state
   vmctl discard-suspend ~/VMs/sandbox.GhostVM          # Discard suspended state
@@ -500,7 +516,6 @@ Examples:
 Notes:
   - After installation, enable Remote Login (SSH) inside the guest for convenient headless access.
   - Apple's EULA requires macOS guests to run on Apple-branded hardware.
-  - Use Virtual Machine > Suspend menu (Cmd+S) to suspend a running VM.
 """
         print(help)
         exit(exitCode)
