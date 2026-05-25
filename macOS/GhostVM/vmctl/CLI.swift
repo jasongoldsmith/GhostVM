@@ -87,6 +87,12 @@ struct CLI {
             } catch {
                 fail(error)
             }
+        case "clone":
+            do {
+                try handleClone(arguments: Array(arguments.dropFirst()))
+            } catch {
+                fail(error)
+            }
         default:
             print("Unknown command '\(arguments[0])'.")
             showHelp(exitCode: 1)
@@ -377,6 +383,16 @@ struct CLI {
         print(socketPath)
     }
 
+    private func handleClone(arguments: [String]) throws {
+        guard arguments.count >= 2 else {
+            throw VMError.message("Usage: vmctl clone <source-bundle-path> <new-name>")
+        }
+        let bundleURL = try resolveBundleURL(argument: arguments[0], mustExist: true)
+        let newName = arguments[1]
+        let newURL = try controller.cloneVM(bundleURL: bundleURL, newName: newName)
+        print("Cloned '\(controller.displayName(for: bundleURL))' to '\(newURL.path)' (APFS copy-on-write).")
+    }
+
     // MARK: - Helper App Launch
 
     /// Find GhostVMHelper.app relative to the vmctl executable.
@@ -477,6 +493,7 @@ Commands:
   discard-suspend <bundle-path>
   snapshot <bundle-path> list
   snapshot <bundle-path> <create|revert|delete> <snapshot-name>
+  clone <source-bundle-path> <new-name>          Clone a VM (APFS copy-on-write, instant)
   remote --name <VMName> [--json] <subcommand> [args...]
   remote --socket <path> [--json] <subcommand> [args...]
 
@@ -505,6 +522,7 @@ Examples:
   vmctl snapshot ~/VMs/sandbox.GhostVM create clean
   vmctl snapshot ~/VMs/sandbox.GhostVM revert clean
   vmctl snapshot ~/VMs/sandbox.GhostVM delete clean
+  vmctl clone ~/VMs/sandbox.GhostVM sandbox-clone      # Clone VM (instant, APFS COW)
   vmctl socket ~/VMs/sandbox.GhostVM                   # Get socket path for running VM
   vmctl remote --socket $(vmctl socket Aria) interactive  # Use with command substitution
   vmctl remote --name MyVM health
