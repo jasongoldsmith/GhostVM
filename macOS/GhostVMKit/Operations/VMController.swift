@@ -549,11 +549,6 @@ public final class VMController {
             throw VMError.message("VM '\(sourceName)' is not installed. Only installed VMs can be cloned.")
         }
 
-        // Source must not be running
-        guard !isVMProcessRunning(layout: sourceLayout) else {
-            throw VMError.message("VM '\(sourceName)' is running. Stop it before cloning.")
-        }
-
         // Create new bundle in the same parent directory
         let parentDir = bundleURL.deletingLastPathComponent()
         let bundleExtension = bundleURL.pathExtension
