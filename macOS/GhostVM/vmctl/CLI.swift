@@ -57,6 +57,12 @@ struct CLI {
             } catch {
                 fail(error)
             }
+        case "suspend":
+            do {
+                try handleSuspend(arguments: Array(arguments.dropFirst()))
+            } catch {
+                fail(error)
+            }
         case "resume":
             do {
                 try handleResume(arguments: Array(arguments.dropFirst()))
@@ -84,6 +90,12 @@ struct CLI {
         case "vsock":
             do {
                 try VsockCommand.run(arguments: Array(arguments.dropFirst()))
+            } catch {
+                fail(error)
+            }
+        case "clone":
+            do {
+                try handleClone(arguments: Array(arguments.dropFirst()))
             } catch {
                 fail(error)
             }
@@ -375,6 +387,24 @@ struct CLI {
         print(socketPath)
     }
 
+    private func handleSuspend(arguments: [String]) throws {
+        guard let bundleArg = arguments.first else {
+            throw VMError.message("Usage: vmctl suspend <bundle-path>")
+        }
+        let bundleURL = try resolveBundleURL(argument: bundleArg, mustExist: true)
+        try controller.suspendVM(bundleURL: bundleURL)
+    }
+
+    private func handleClone(arguments: [String]) throws {
+        guard arguments.count >= 2 else {
+            throw VMError.message("Usage: vmctl clone <source-bundle-path> <new-name>")
+        }
+        let bundleURL = try resolveBundleURL(argument: arguments[0], mustExist: true)
+        let newName = arguments[1]
+        let newURL = try controller.cloneVM(bundleURL: bundleURL, newName: newName)
+        print("Cloned '\(controller.displayName(for: bundleURL))' to '\(newURL.path)' (APFS copy-on-write).")
+    }
+
     // MARK: - Helper App Launch
 
     /// Find GhostVMHelper.app relative to the vmctl executable.
@@ -470,10 +500,12 @@ Commands:
   start <bundle-path> [--headless] [--shared-folder PATH] [--writable|--read-only]
   stop <bundle-path>
   status <bundle-path>
+  suspend <bundle-path>
   resume <bundle-path> [--headless] [--shared-folder PATH] [--writable|--read-only]
   discard-suspend <bundle-path>
   snapshot <bundle-path> list
   snapshot <bundle-path> <create|revert|delete> <snapshot-name>
+  clone <source-bundle-path> <new-name>          Clone a VM (APFS copy-on-write, instant)
   shell --name <VMName> [--command /bin/bash]  Interactive terminal on guest
   remote --name <VMName> [--json] <subcommand> [args...]
   remote --socket <path> [--json] <subcommand> [args...]
@@ -496,12 +528,14 @@ Examples:
   vmctl start ~/VMs/sandbox.GhostVM --shared-folder ~/Projects --writable
   vmctl stop ~/VMs/sandbox.GhostVM
   vmctl status ~/VMs/sandbox.GhostVM
+  vmctl suspend ~/VMs/sandbox.GhostVM                 # Save state and suspend
   vmctl resume ~/VMs/sandbox.GhostVM                   # Resume from suspended state
   vmctl discard-suspend ~/VMs/sandbox.GhostVM          # Discard suspended state
   vmctl snapshot ~/VMs/sandbox.GhostVM list
   vmctl snapshot ~/VMs/sandbox.GhostVM create clean
   vmctl snapshot ~/VMs/sandbox.GhostVM revert clean
   vmctl snapshot ~/VMs/sandbox.GhostVM delete clean
+  vmctl clone ~/VMs/sandbox.GhostVM sandbox-clone      # Clone VM (instant, APFS COW)
   vmctl socket ~/VMs/sandbox.GhostVM                   # Get socket path for running VM
   vmctl remote --socket $(vmctl socket Aria) interactive  # Use with command substitution
   vmctl remote --name MyVM health
@@ -513,7 +547,7 @@ Examples:
 Notes:
   - After installation, enable Remote Login (SSH) inside the guest for convenient headless access.
   - Apple's EULA requires macOS guests to run on Apple-branded hardware.
-  - Use Virtual Machine > Suspend menu (Cmd+S) to suspend a running VM.
+  - Use 'vmctl suspend' or Virtual Machine > Suspend menu (Cmd+S) to suspend a running VM.
 """
         print(help)
         exit(exitCode)
