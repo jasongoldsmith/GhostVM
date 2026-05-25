@@ -579,6 +579,26 @@ public final class VMController {
                 }
             }
 
+            // Clone Helper directory (guest tools + per-VM helper app) if present.
+            // clonefile() handles directories recursively on APFS.
+            // The helper app is named after the source VM, so rename it to match the clone.
+            let sourceHelperDir = sourceLayout.helperDirectoryURL
+            if fileManager.fileExists(atPath: sourceHelperDir.path) {
+                let destHelperDir = newLayout.helperDirectoryURL
+                let cloneResult = Darwin.clonefile(sourceHelperDir.path, destHelperDir.path, 0)
+                if cloneResult == -1 {
+                    let err = String(cString: strerror(errno))
+                    throw VMError.message("Clone failed for Helper directory: \(err). This volume may not support copy-on-write. Move your VMs to an APFS volume.")
+                }
+                // Rename the per-VM helper app bundle from the source name to the new name.
+                let sourceHelperApp = sourceLayout.helperAppURL(vmName: sourceName)
+                let clonedHelperApp = destHelperDir.appendingPathComponent(sourceHelperApp.lastPathComponent)
+                let destHelperApp = newLayout.helperAppURL(vmName: trimmed)
+                if fileManager.fileExists(atPath: clonedHelperApp.path) {
+                    try fileManager.moveItem(at: clonedHelperApp, to: destHelperApp)
+                }
+            }
+
             // Generate fresh identifiers
             let machineIdentifier = VZMacMachineIdentifier()
             try writeData(machineIdentifier.dataRepresentation, to: newLayout.machineIdentifierURL)
